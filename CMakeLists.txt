@@ -9,5 +9,5 @@ set(CMAKE_C_EXTENSIONS ON)
 
 include_directories(src)
 
-add_executable(stego src/main.c)
+add_executable(stego src/main.c src/argparse.c)
 
