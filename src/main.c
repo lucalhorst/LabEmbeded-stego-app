@@ -17,6 +17,4 @@ ARGPARSER0("Tiny command line demo for the argparse framework.",
 
 void cmd_info(info_args *a) { printf("info: %s\n", a->file); }
 
-void cmd_resize(resize_args *a) {
-    printf("resize: %s -> %dx%d\n", a->input, a->width, a->height, );
-}
+void cmd_resize(resize_args *a) { printf("resize: %s -> %dx%d\n", a->input, a->width, a->height); }
