@@ -9,9 +9,12 @@
 
 static const char *type_name(arg_type type) {
     switch (type) {
-    case ARG_STRING: return "string";
-    case ARG_BOOL:   return "bool";
-    case ARG_INT:    return "int";
+    case ARG_STRING:
+        return "string";
+    case ARG_BOOL:
+        return "bool";
+    case ARG_INT:
+        return "int";
     }
     return "?";
 }
@@ -26,9 +29,7 @@ static bool same_word(const char *a, const char *b) {
     return *a == '\0' && *b == '\0';
 }
 
-static bool is_help(const char *s) {
-    return strcmp(s, "--help") == 0 || strcmp(s, "-h") == 0;
-}
+static bool is_help(const char *s) { return strcmp(s, "--help") == 0 || strcmp(s, "-h") == 0; }
 
 static void print_fields(FILE *out, const arg_field *fields, size_t count) {
     for (size_t i = 0; i < count; i++) {
@@ -39,8 +40,7 @@ static void print_fields(FILE *out, const arg_field *fields, size_t count) {
     }
 }
 
-static void print_usage(FILE *out, const char *prog, const arg_parser *p,
-                        const arg_cmd *cmd) {
+static void print_usage(FILE *out, const char *prog, const arg_parser *p, const arg_cmd *cmd) {
     fprintf(out, "Usage: %s", prog);
     for (size_t i = 0; i < p->global_field_count; i++)
         fprintf(out, " <%s>", p->global_fields[i].name);
@@ -66,14 +66,12 @@ static void print_global_help(const char *prog, const arg_parser *p) {
 
     printf("\nCommands:\n");
     for (size_t i = 0; i < p->cmd_count; i++)
-        printf("  %-16s %s\n", p->cmds[i]->name,
-               p->cmds[i]->help ? p->cmds[i]->help : "");
+        printf("  %-16s %s\n", p->cmds[i]->name, p->cmds[i]->help ? p->cmds[i]->help : "");
 
     printf("\nUse '%s --help <command>' for command-specific help.\n", prog);
 }
 
-static void print_command_help(const char *prog, const arg_parser *p,
-                               const arg_cmd *cmd) {
+static void print_command_help(const char *prog, const arg_parser *p, const arg_cmd *cmd) {
     print_usage(stdout, prog, p, cmd);
     if (cmd->help)
         printf("\n%s\n", cmd->help);
@@ -94,8 +92,11 @@ static const arg_cmd *find_command(const arg_parser *p, const char *name) {
     return NULL;
 }
 
-static bool store_value(const arg_field *field, const char *token, void *base,
-                        const char *prog, const arg_cmd *cmd) {
+static bool store_value(const arg_field *field,
+                        const char      *token,
+                        void            *base,
+                        const char      *prog,
+                        const arg_cmd   *cmd) {
     void *dst = (char *)base + field->offset;
 
     switch (field->type) {
@@ -127,8 +128,12 @@ static bool store_value(const arg_field *field, const char *token, void *base,
     }
     }
 
-    fprintf(stderr, "%s: %s: invalid value for '%s': '%s' (expected %s)\n",
-            prog, cmd ? cmd->name : "global args", field->name, token,
+    fprintf(stderr,
+            "%s: %s: invalid value for '%s': '%s' (expected %s)\n",
+            prog,
+            cmd ? cmd->name : "global args",
+            field->name,
+            token,
             type_name(field->type));
     return false;
 }
@@ -153,7 +158,9 @@ int argparser_run(int argc, char **argv, const arg_parser *p) {
 
     size_t global_count = p->global_field_count;
     if ((size_t)(argc - 1) < global_count) {
-        fprintf(stderr, "%s: missing global argument '%s'\n", prog,
+        fprintf(stderr,
+                "%s: missing global argument '%s'\n",
+                prog,
                 p->global_fields[argc - 1].name);
         print_usage(stderr, prog, p, NULL);
         return 1;
@@ -186,14 +193,12 @@ int argparser_run(int argc, char **argv, const arg_parser *p) {
     size_t expected = 1 + global_count + 1 + cmd->field_count;
     if ((size_t)argc < expected) {
         size_t got = (size_t)argc - cmd_index - 1;
-        fprintf(stderr, "%s: %s: missing argument '%s'\n", prog, cmd->name,
-                cmd->fields[got].name);
+        fprintf(stderr, "%s: %s: missing argument '%s'\n", prog, cmd->name, cmd->fields[got].name);
         print_usage(stderr, prog, p, cmd);
         return 1;
     }
     if ((size_t)argc > expected) {
-        fprintf(stderr, "%s: %s: unexpected argument '%s'\n", prog, cmd->name,
-                argv[expected]);
+        fprintf(stderr, "%s: %s: unexpected argument '%s'\n", prog, cmd->name, argv[expected]);
         print_usage(stderr, prog, p, cmd);
         return 1;
     }
