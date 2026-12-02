@@ -1,8 +1,7 @@
 #include "argparse.h"
-
+#include "bmp.h"
 #include <stdio.h>
 
-//(ARGS(verbose, bool, "enable verbose output")),
 ARGPARSER0("Tiny command line demo for the argparse framework.",
            CMD(info,
                "show information about an image",
