@@ -3,31 +3,27 @@
 
 #include <stdint.h>
 
-typedef uint16_t ubyte2;
-typedef uint32_t ubyte4;
-typedef uint64_t ubyte8;
-
-typedef int16_t byte2;
-typedef int32_t byte4;
-typedef int64_t byte8;
-
 #pragma pack(push, 1)
 typedef struct file_header {
-    ubyte2 sig;
-    ubyte4 file_size;
-    ubyte4 offset;
+    uint16_t sig;
+    uint32_t file_size;
+    uint32_t offset;
 } FileHeader;
 #pragma pack(pop)
 
 #pragma pack(push, 1)
 typedef struct info_header {
-    ubyte4 header_size;
-    byte4  width;
-    byte4  height;
-    ubyte2 channels;
-    ubyte2 color_depth;
-    ubyte4 compression;
-    ubyte4 image_size;
+    uint32_t header_size;
+    int32_t  width;
+    int32_t  height;
+    uint16_t channels;
+    uint16_t color_depth;
+    uint32_t compression;
+    uint32_t image_size;
+    int32_t  x_ppm;
+    int32_t  y_ppm;
+    uint32_t colors_used;
+    uint32_t colors_important;
 } InfoHeader;
 #pragma pack(pop)
 
