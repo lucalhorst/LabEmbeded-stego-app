@@ -8,7 +8,7 @@ ifeq ($(OS),Windows_NT)
 EXE := .exe
 endif
 
-SRC    := src/main.c src/argparse.c
+SRC    := src/main.c src/argparse.c src/bmp.c
 OBJ    := $(SRC:.c=.o)
 DEP    := $(OBJ:.o=.d)
 TARGET := stego$(EXE)
@@ -20,10 +20,10 @@ DEPFLAGS = -MMD -MP
 all: $(TARGET)
 
 $(TARGET): $(OBJ)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	$(CC) $(LDFLAGS) -g -o $@ $^ $(LDLIBS)
 
 %.o: %.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -g -c -o $@ $<
 
 clean:
 	$(RM) $(OBJ) $(DEP) stego stego.exe

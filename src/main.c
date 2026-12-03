@@ -1,6 +1,10 @@
 #include "argparse.h"
 #include "bmp.h"
+#include <errno.h>
+#include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 ARGPARSER0("Tiny command line demo for the argparse framework.",
            CMD(info,
@@ -14,6 +18,24 @@ ARGPARSER0("Tiny command line demo for the argparse framework.",
                 ARGS(width, int, "new width in pixels"),
                 ARGS(height, int, "new height in pixels"))));
 
-void cmd_info(info_args *a) { printf("info: %s\n", a->file); }
+void cmd_info(info_args *a) {
+    BMPFile *f;
+    int      err = open_bmp_file(a->file, true, &f);
+    if (err) {
+        fprintf(stderr, "%s\n", strerror(errno));
+        exit(EXIT_FAILURE);
+    }
+
+    printf("File size:          %u bytes\n", f->file_header.file_size);
+    printf("Data offset:        %u\n", f->file_header.offset);
+    printf("Header size:        %u\n", f->info_header.header_size);
+    printf("Width x height:     %d x %d\n", f->info_header.width, f->info_header.height);
+    printf("Bits per pixel:     %u\n", f->info_header.color_depth);
+    printf("Pixel per meter:    %d, %d\n", f->info_header.x_ppm, f->info_header.y_ppm);
+    printf("Compression:        %u\n", f->info_header.compression);
+    printf("Colors Used:        %u\n", f->info_header.colors_used);
+
+    close_bmp_file(f);
+}
 
 void cmd_resize(resize_args *a) { printf("resize: %s -> %dx%d\n", a->input, a->width, a->height); }
