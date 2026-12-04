@@ -6,17 +6,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-ARGPARSER0("Tiny command line demo for the argparse framework.",
-           CMD(info,
-               "show information about an image",
-               cmd_info,
-               (ARGS(file, string, "input image file"))),
-           CMD(resize,
-               "resize an image",
-               cmd_resize,
-               (ARGS(input, string, "input image file"),
-                ARGS(width, int, "new width in pixels"),
-                ARGS(height, int, "new height in pixels"))));
+ARGPARSER0(
+    "Tiny command line demo for the argparse framework.",
+    CMD(info,
+        "show information about an image",
+        cmd_info,
+        (ARGS(file, string, "input image file"))),
+    CMD(print, "print the image with ansi", cmd_print, (ARGS(file, string, "input image file"))),
+    CMD(resize,
+        "resize an image",
+        cmd_resize,
+        (ARGS(input, string, "input image file"),
+         ARGS(width, int, "new width in pixels"),
+         ARGS(height, int, "new height in pixels"))));
 
 void cmd_info(info_args *a) {
     BMPFile *f;
@@ -34,11 +36,19 @@ void cmd_info(info_args *a) {
     printf("Pixel per meter:    %d, %d\n", f->info_header.x_ppm, f->info_header.y_ppm);
     printf("Compression:        %u\n", f->info_header.compression);
     printf("Colors Used:        %u\n", f->info_header.colors_used);
+    printf("Stride:             %u\n", f->stride);
 
-    int     color_depth = f->info_header.color_depth;
-    int     width = f->info_header.width;
-    int32_t bytes_per_row = (((color_depth * width) / 32) + (color_depth % width != 0)) * 4;
-    printf("Stride:             %u\n", bytes_per_row);
+    close_bmp_file(f);
+}
+
+void cmd_print(print_args *a) {
+
+    BMPFile *f;
+    int      err = open_bmp_file(a->file, true, &f);
+    if (err) {
+        fprintf(stderr, "%s\n", strerror(errno));
+        exit(EXIT_FAILURE);
+    }
 
     print_ansi_image(f);
     close_bmp_file(f);

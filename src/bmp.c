@@ -32,6 +32,8 @@ int open_bmp_file(const char *path, bool read_only, BMPFile **file) {
         return EXIT_FAILURE;
     }
 
+    (*file)->stride = (((ih.color_depth * ih.width) / 32) + (ih.color_depth % ih.width != 0)) * 4;
+
     memcpy(&(*file)->fd, &fd, sizeof((*file)->fd));
     memcpy(&(*file)->file_header, &fh, sizeof(FileHeader));
     memcpy(&(*file)->info_header, &ih, sizeof(InfoHeader));
@@ -45,6 +47,7 @@ int close_bmp_file(BMPFile *file) {
     return 0;
 }
 
+// basic helper
 int print_ansi_image(BMPFile *file) {
     lseek(file->fd, file->file_header.offset, SEEK_SET);
 
@@ -54,30 +57,24 @@ int print_ansi_image(BMPFile *file) {
     }
 
     read(file->fd, img, file->info_header.image_size);
-    int a = file->info_header.color_depth;
-    int b = file->info_header.width;
 
-    int32_t bytes_per_row = (((a * b) / 32) + (a % b != 0)) * 4;
-
-    printf("strife: %d\n", bytes_per_row);
-    for (int32_t i = 0; i < file->info_header.image_size; i += 3) {
+    for (uint32_t i = 0; i < file->info_header.image_size; i += 3) {
         uint8_t r = img[i];
         uint8_t g = img[i + 1];
         uint8_t b = img[i + 2];
         printf("\033[48;2;%d;%d;%dm[]\033[0m", r, g, b);
-        uint32_t gap = bytes_per_row - ((i + 3) % bytes_per_row);
+        uint32_t gap = file->stride - ((i + 3) % file->stride);
         if (gap < 3) {
             i += gap;
             printf("\n");
         }
     }
-    int i = 0;
-    for (int32_t y = file->info_header.height; y >= 0; y--) {
-        for (int32_t x = file->info_header.width; x >= 0; y--) {
-        }
-    }
+    // int i = 0;
+    // for (int32_t y = file->info_header.height; y >= 0; y--) {
+    //     for (int32_t x = file->info_header.width; x >= 0; y--) {
+    //     }
+    // }
 
-    for
-        free(img);
+    free(img);
     return 0;
 }

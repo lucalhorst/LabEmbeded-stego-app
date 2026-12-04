@@ -34,6 +34,7 @@ typedef struct bmp_file {
     int        fd;
     FileHeader file_header;
     InfoHeader info_header;
+    uint32_t   stride;
 } BMPFile;
 
 int open_bmp_file(const char *path, bool read_only, BMPFile **file);
