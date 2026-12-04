@@ -44,8 +44,8 @@ int close_bmp_file(BMPFile *file);
 int print_ansi_image(BMPFile *file);
 
 // reads the raw pixel data from the file
-int read_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
-int write_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
+// int read_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
+// int write_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
 
 // buf must be size file->info_header.width*file->info_header.height*3
 // pixel layout
