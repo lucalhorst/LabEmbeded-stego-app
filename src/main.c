@@ -1,20 +1,60 @@
 #include "argparse.h"
-
+#include "bmp.h"
+#include <errno.h>
+#include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-//(ARGS(verbose, bool, "enable verbose output")),
-ARGPARSER0("Tiny command line demo for the argparse framework.",
-           CMD(info,
-               "show information about an image",
-               cmd_info,
-               (ARGS(file, string, "input image file"))),
-           CMD(resize,
-               "resize an image",
-               cmd_resize,
-               (ARGS(input, string, "input image file"),
-                ARGS(width, int, "new width in pixels"),
-                ARGS(height, int, "new height in pixels"))));
+ARGPARSER0(
+    "stego, a simple tool to hide images in images.",
+    CMD(info,
+        "show information about an image",
+        cmd_info,
+        (ARGS(file, string, "input image file"))),
+    CMD(print, "print the image with ansi", cmd_print, (ARGS(file, string, "input image file"))),
+    CMD(resize,
+        "resize an image",
+        cmd_resize,
+        (ARGS(input, string, "input image file"),
+         ARGS(width, int, "new width in pixels"),
+         ARGS(height, int, "new height in pixels"),
+         FLAG(o, string, NULL, "output image file"))));
 
-void cmd_info(info_args *a) { printf("info: %s\n", a->file); }
+void cmd_info(info_args *a) {
+    BMPFile *f;
+    int      err = open_bmp_file(a->file, true, &f);
+    if (err) {
+        fprintf(stderr, "%s\n", strerror(errno));
+        exit(EXIT_FAILURE);
+    }
 
-void cmd_resize(resize_args *a) { printf("resize: %s -> %dx%d\n", a->input, a->width, a->height); }
+    printf("File size:          %u bytes\n", f->file_header.file_size);
+    printf("Data offset:        %u\n", f->file_header.offset);
+    printf("Header size:        %u\n", f->info_header.header_size);
+    printf("Width x height:     %d x %d\n", f->info_header.width, f->info_header.height);
+    printf("Bits per pixel:     %u\n", f->info_header.color_depth);
+    printf("Pixel per meter:    %d, %d\n", f->info_header.x_ppm, f->info_header.y_ppm);
+    printf("Compression:        %u\n", f->info_header.compression);
+    printf("Colors Used:        %u\n", f->info_header.colors_used);
+    printf("Stride:             %u\n", f->stride);
+
+    close_bmp_file(f);
+}
+
+void cmd_print(print_args *a) {
+
+    BMPFile *f;
+    int      err = open_bmp_file(a->file, true, &f);
+    if (err) {
+        fprintf(stderr, "%s\n", strerror(errno));
+        exit(EXIT_FAILURE);
+    }
+
+    print_ansi_image(f);
+    close_bmp_file(f);
+}
+
+void cmd_resize(resize_args *a) {
+    printf("resize: %s -> %dx%d (out=%s)\n", a->input, a->width, a->height, a->o ? a->o : "-");
+}
