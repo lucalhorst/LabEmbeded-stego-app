@@ -7,21 +7,23 @@
 /* Usage:
  *
  *   ARGPARSER("my tool",
- *       (ARGS(verbose, bool, "be verbose")),
+ *       (ARGS(verbose, bool, "enable verbose output"),
+ *        FLAG(c, int, 1, "repeat count")),
  *       CMD(info, "show info", cmd_info,
  *           (ARGS(file, string, "input file"),
- *            ARGS(raw,  bool,   NULL))));
+ *            FLAG(o, string, NULL, "output file"))));
  *
  *   void cmd_info(info_args *a) { ... }
  *
- * Use ARGPARSER0 when there are no global arguments:
+ * ARGPARSER0 has no global arguments:
  *
  *   ARGPARSER0("my tool",
  *       CMD(info, "show info", cmd_info, (ARGS(file, string, "input file"))));
  *
- * Command line: tool <global args...> <command> <command args...>
+ * Positional ARGS are required. FLAGs are optional, are spelled -<name>,
+ * always take a value (-c 3 or -c=3) and must have a default.
+ * Command line: tool <global args...> [-f VALUE] <command> <cmd args...>
  * --help [command] and <command> --help are generated automatically.
- * ARGS needs all three parameters; pass NULL for an empty description.
  */
 
 /* ------------------------------------------------------------------ */
@@ -34,22 +36,24 @@ typedef union {
     const char *s;
     bool        b;
     int         i;
-} arg_value; /* used for defaults only (all DSL args are required) */
+} arg_value;
 
 typedef struct {
-    const char *name; /* field name, used in errors and help */
+    const char *name;   /* positional name, or flag name without '-' */
     arg_type    type;
     size_t      offset; /* offsetof into the generated args struct */
     const char *help;   /* NULL when no description was given */
+    bool        is_flag;
+    arg_value   def;    /* default value, used for flags only */
 } arg_field;
 
 typedef struct {
-    const char      *name;
-    const char      *help;
-    const arg_field *fields;
-    size_t           field_count;
-    size_t           args_size;
-    void (*dispatch)(void *);
+    const char       *name;
+    const char       *help;
+    const arg_field  *fields;
+    size_t            field_count;
+    size_t            args_size;
+    void            (*dispatch)(void *);
 } arg_cmd;
 
 typedef struct {
@@ -66,15 +70,14 @@ int argparser_run(int argc, char **argv, const arg_parser *parser);
 /* Preprocessor helpers                                                 */
 /* ------------------------------------------------------------------ */
 
-#define AP_CAT(a, b) AP_CAT_I(a, b)
+#define AP_CAT(a, b)   AP_CAT_I(a, b)
 #define AP_CAT_I(a, b) a##b
 #define AP_UNPAREN(...) __VA_ARGS__
 
-#define AP_NARG(...)                                                                               \
-    AP_NARG_I(__VA_ARGS__, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
-#define AP_NARG_I(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, N, ...) N
+#define AP_NARG(...) AP_NARG_I(__VA_ARGS__, \
+    16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
+#define AP_NARG_I(_1,_2,_3,_4,_5,_6,_7,_8,_9,_10,_11,_12,_13,_14,_15,_16,N,...) N
 
-/* for each tuple; e is an optional extra argument passed through to M */
 #define AP_FE_1(M, x) M(x)
 #define AP_FE_2(M, x, ...) M(x) AP_FE_1(M, __VA_ARGS__)
 #define AP_FE_3(M, x, ...) M(x) AP_FE_2(M, __VA_ARGS__)
@@ -152,105 +155,115 @@ int argparser_run(int argc, char **argv, const arg_parser *parser);
 /* DSL                                                                  */
 /* ------------------------------------------------------------------ */
 
-/* A field: (name, type, description). All fields are required.
- * The description is mandatory; pass NULL when there is none. */
-#define ARGS(name, type, desc) (name, type, desc)
-
-/* A command: (identifier, description, callback, (ARGS(...), ...)). */
+/* Tuples carry a leading kind: 0 = positional, 1 = flag. */
+#define ARGS(name, type, desc)  (0, name, type, desc)
+#define FLAG(name, type, def, desc) (1, name, type, desc, def)
 #define CMD(name, desc, callback, fields) (name, desc, callback, fields)
 
-/* <stdbool.h> defines bool as a macro for _Bool, so by the time the
- * preprocessor sees the field list the token may already be _Bool. */
+/* <stdbool.h> defines bool as a macro for _Bool. */
 #define AP_TYPE_string const char *
-#define AP_TYPE_bool bool
-#define AP_TYPE__Bool bool
-#define AP_TYPE_int int
+#define AP_TYPE_bool   bool
+#define AP_TYPE__Bool  bool
+#define AP_TYPE_int    int
 
 #define AP_KIND_string ARG_STRING
-#define AP_KIND_bool ARG_BOOL
-#define AP_KIND__Bool ARG_BOOL
-#define AP_KIND_int ARG_INT
+#define AP_KIND_bool   ARG_BOOL
+#define AP_KIND__Bool  ARG_BOOL
+#define AP_KIND_int    ARG_INT
+
+#define AP_DEF_string(v) { .s = (v) }
+#define AP_DEF_bool(v)   { .b = (v) }
+#define AP_DEF__Bool(v)  { .b = (v) }
+#define AP_DEF_int(v)    { .i = (v) }
 
 #define AP_EMIT_MEMBER(tup) AP_EMIT_MEMBER_I tup
-#define AP_EMIT_MEMBER_I(name, type, desc) AP_TYPE_##type name;
+#define AP_EMIT_MEMBER_I(kind, name, type, ...) AP_TYPE_##type name;
 
 #define AP_EMIT_DESC(S, tup) AP_EMIT_DESC_H(S, AP_UNPAREN tup)
 #define AP_EMIT_DESC_H(S, ...) AP_EMIT_DESC_I(S, __VA_ARGS__)
-#define AP_EMIT_DESC_I(S, name, type, desc) {#name, AP_KIND_##type, offsetof(S, name), desc},
+#define AP_EMIT_DESC_I(S, kind, name, type, ...) \
+    AP_CAT(AP_EMIT_DESC_, kind)(S, name, type, __VA_ARGS__)
+#define AP_EMIT_DESC_0(S, name, type, desc) \
+    { #name, AP_KIND_##type, offsetof(S, name), desc, false, {0} },
+#define AP_EMIT_DESC_1(S, name, type, desc, def) \
+    { #name, AP_KIND_##type, offsetof(S, name), desc, true, AP_DEF_##type(def) },
 
 #define AP_EMIT_REF(tup) AP_EMIT_REF_I tup
 #define AP_EMIT_REF_I(name, ...) &name##_cmd,
 
-/* Command with global fields prepended to its args struct and descriptors. */
+/* Command with global fields prepended to its args struct. */
 #define AP_EMIT_CMD(gfields, tup) AP_EMIT_CMD_H(gfields, AP_UNPAREN tup)
 #define AP_EMIT_CMD_H(gfields, ...) AP_EMIT_CMD_I(gfields, __VA_ARGS__)
-#define AP_EMIT_CMD_I(gfields, name, desc, callback, fields)                                       \
-    typedef struct {                                                                               \
-        int _ap_pad;                                                                               \
-        AP_FE2(AP_EMIT_MEMBER, AP_UNPAREN gfields)                                                 \
-        AP_FE2(AP_EMIT_MEMBER, AP_UNPAREN fields)                                                  \
-    } name##_args;                                                                                 \
-    static const arg_field name##_fields[] = {                                                     \
-        AP_FEX2(AP_EMIT_DESC, name##_args, AP_UNPAREN fields){NULL, ARG_STRING, 0, NULL}};         \
-    void                 callback(name##_args *);                                                  \
-    static void          name##_adapter(void *p) { callback((name##_args *)p); }                   \
-    static const arg_cmd name##_cmd = {#name,                                                      \
-                                       desc,                                                       \
-                                       name##_fields,                                              \
-                                       sizeof(name##_fields) / sizeof(name##_fields[0]) - 1,       \
-                                       sizeof(name##_args),                                        \
-                                       name##_adapter};
+#define AP_EMIT_CMD_I(gfields, name, desc, callback, fields)                  \
+    typedef struct {                                                         \
+        int _ap_pad;                                                         \
+        AP_FE2(AP_EMIT_MEMBER, AP_UNPAREN gfields)                            \
+        AP_FE2(AP_EMIT_MEMBER, AP_UNPAREN fields)                             \
+    } name##_args;                                                           \
+    static const arg_field name##_fields[] = {                               \
+        AP_FEX2(AP_EMIT_DESC, name##_args, AP_UNPAREN fields)                \
+        { NULL, ARG_STRING, 0, NULL, false, {0} }                            \
+    };                                                                      \
+    void callback(name##_args *);                                            \
+    static void name##_adapter(void *p) { callback((name##_args *)p); }      \
+    static const arg_cmd name##_cmd = {                                      \
+        #name, desc, name##_fields,                                          \
+        sizeof(name##_fields) / sizeof(name##_fields[0]) - 1,                \
+        sizeof(name##_args), name##_adapter                                  \
+    };
 
 /* Command without global fields. */
 #define AP_EMIT_CMD0(tup) AP_EMIT_CMD0_H(AP_UNPAREN tup)
 #define AP_EMIT_CMD0_H(...) AP_EMIT_CMD0_I(__VA_ARGS__)
-#define AP_EMIT_CMD0_I(name, desc, callback, fields)                                               \
-    typedef struct {                                                                               \
-        int _ap_pad;                                                                               \
-        AP_FE2(AP_EMIT_MEMBER, AP_UNPAREN fields)                                                  \
-    } name##_args;                                                                                 \
-    static const arg_field name##_fields[] = {                                                     \
-        AP_FEX2(AP_EMIT_DESC, name##_args, AP_UNPAREN fields){NULL, ARG_STRING, 0, NULL}};         \
-    void                 callback(name##_args *);                                                  \
-    static void          name##_adapter(void *p) { callback((name##_args *)p); }                   \
-    static const arg_cmd name##_cmd = {#name,                                                      \
-                                       desc,                                                       \
-                                       name##_fields,                                              \
-                                       sizeof(name##_fields) / sizeof(name##_fields[0]) - 1,       \
-                                       sizeof(name##_args),                                        \
-                                       name##_adapter};
+#define AP_EMIT_CMD0_I(name, desc, callback, fields)                         \
+    typedef struct {                                                         \
+        int _ap_pad;                                                         \
+        AP_FE2(AP_EMIT_MEMBER, AP_UNPAREN fields)                             \
+    } name##_args;                                                           \
+    static const arg_field name##_fields[] = {                               \
+        AP_FEX2(AP_EMIT_DESC, name##_args, AP_UNPAREN fields)                \
+        { NULL, ARG_STRING, 0, NULL, false, {0} }                            \
+    };                                                                      \
+    void callback(name##_args *);                                            \
+    static void name##_adapter(void *p) { callback((name##_args *)p); }      \
+    static const arg_cmd name##_cmd = {                                      \
+        #name, desc, name##_fields,                                          \
+        sizeof(name##_fields) / sizeof(name##_fields[0]) - 1,                \
+        sizeof(name##_args), name##_adapter                                  \
+    };
 
-/* Shared tail: command table, parser object and generated main(). */
-#define AP_ARGPARSER_TAIL(desc, ...)                                                               \
-    static const arg_cmd *const argparser_cmds[] = {AP_FE(AP_EMIT_REF, __VA_ARGS__)};              \
-    static const arg_parser     argparser_parser = {                                               \
-        desc,                                                                                      \
-        argparser_global_fields,                                                                   \
-        sizeof(argparser_global_fields) / sizeof(argparser_global_fields[0]) - 1,                  \
-        argparser_cmds,                                                                            \
-        sizeof(argparser_cmds) / sizeof(argparser_cmds[0])};                                       \
-    int main(int argc, char **argv) { return argparser_run(argc, argv, &argparser_parser); }
+#define AP_ARGPARSER_TAIL(desc, ...)                                         \
+    static const arg_cmd *const argparser_cmds[] = {                         \
+        AP_FE(AP_EMIT_REF, __VA_ARGS__)                                      \
+    };                                                                      \
+    static const arg_parser argparser_parser = {                             \
+        desc, argparser_global_fields,                                       \
+        sizeof(argparser_global_fields) / sizeof(argparser_global_fields[0]) - 1, \
+        argparser_cmds,                                                      \
+        sizeof(argparser_cmds) / sizeof(argparser_cmds[0])                   \
+    };                                                                      \
+    int main(int argc, char **argv) {                                        \
+        return argparser_run(argc, argv, &argparser_parser);                 \
+    }
 
-/* Field lists must be parenthesised: (ARGS(a, string, "..."), ...).
- * ARGPARSER requires at least one global field; ARGPARSER0 has none. */
-#define ARGPARSER(desc, globals, ...)                                                              \
-    typedef struct {                                                                               \
-        int _ap_pad;                                                                               \
-        AP_FE(AP_EMIT_MEMBER, AP_UNPAREN globals)                                                  \
-    } argparser_global_args;                                                                       \
-    static const arg_field argparser_global_fields[] = {                                           \
-        AP_FEX(AP_EMIT_DESC,                                                                       \
-               argparser_global_args,                                                              \
-               AP_UNPAREN globals){NULL, ARG_STRING, 0, NULL}};                                    \
-    AP_FEX(AP_EMIT_CMD, globals, __VA_ARGS__)                                                      \
+#define ARGPARSER(desc, globals, ...)                                        \
+    typedef struct {                                                         \
+        int _ap_pad;                                                         \
+        AP_FE(AP_EMIT_MEMBER, AP_UNPAREN globals)                            \
+    } argparser_global_args;                                                 \
+    static const arg_field argparser_global_fields[] = {                     \
+        AP_FEX(AP_EMIT_DESC, argparser_global_args, AP_UNPAREN globals)      \
+        { NULL, ARG_STRING, 0, NULL, false, {0} }                            \
+    };                                                                      \
+    AP_FEX(AP_EMIT_CMD, globals, __VA_ARGS__)                                \
     AP_ARGPARSER_TAIL(desc, __VA_ARGS__)
 
-#define ARGPARSER0(desc, ...)                                                                      \
-    typedef struct {                                                                               \
-        int _ap_pad;                                                                               \
-    } argparser_global_args;                                                                       \
-    static const arg_field argparser_global_fields[] = {{NULL, ARG_STRING, 0, NULL}};              \
-    AP_FE(AP_EMIT_CMD0, __VA_ARGS__)                                                               \
+#define ARGPARSER0(desc, ...)                                                \
+    typedef struct { int _ap_pad; } argparser_global_args;                   \
+    static const arg_field argparser_global_fields[] = {                     \
+        { NULL, ARG_STRING, 0, NULL, false, {0} }                            \
+    };                                                                      \
+    AP_FE(AP_EMIT_CMD0, __VA_ARGS__)                                         \
     AP_ARGPARSER_TAIL(desc, __VA_ARGS__)
 
 #endif /* ARGPARSE_H */

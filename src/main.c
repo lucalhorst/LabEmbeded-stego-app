@@ -18,7 +18,8 @@ ARGPARSER0(
         cmd_resize,
         (ARGS(input, string, "input image file"),
          ARGS(width, int, "new width in pixels"),
-         ARGS(height, int, "new height in pixels"))));
+         ARGS(height, int, "new height in pixels"),
+         FLAG(o, string, NULL, "output image file"))));
 
 void cmd_info(info_args *a) {
     BMPFile *f;
@@ -54,4 +55,6 @@ void cmd_print(print_args *a) {
     close_bmp_file(f);
 }
 
-void cmd_resize(resize_args *a) { printf("resize: %s -> %dx%d\n", a->input, a->width, a->height); }
+void cmd_resize(resize_args *a) {
+    printf("resize: %s -> %dx%d (out=%s)\n", a->input, a->width, a->height, a->o ? a->o : "-");
+}
