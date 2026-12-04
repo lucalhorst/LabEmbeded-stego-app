@@ -38,5 +38,6 @@ typedef struct bmp_file {
 
 int open_bmp_file(const char *path, bool read_only, BMPFile **file);
 int close_bmp_file(BMPFile *file);
+int print_ansi_image(BMPFile *file);
 
 #endif /* BMP_H */

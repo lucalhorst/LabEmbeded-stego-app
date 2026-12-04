@@ -44,3 +44,40 @@ int close_bmp_file(BMPFile *file) {
     free(file);
     return 0;
 }
+
+int print_ansi_image(BMPFile *file) {
+    lseek(file->fd, file->file_header.offset, SEEK_SET);
+
+    uint8_t *img = calloc(file->info_header.image_size, sizeof(uint8_t));
+    if (!img) {
+        return -1;
+    }
+
+    read(file->fd, img, file->info_header.image_size);
+    int a = file->info_header.color_depth;
+    int b = file->info_header.width;
+
+    int32_t bytes_per_row = (((a * b) / 32) + (a % b != 0)) * 4;
+
+    printf("strife: %d\n", bytes_per_row);
+    for (int32_t i = 0; i < file->info_header.image_size; i += 3) {
+        uint8_t r = img[i];
+        uint8_t g = img[i + 1];
+        uint8_t b = img[i + 2];
+        printf("\033[48;2;%d;%d;%dm[]\033[0m", r, g, b);
+        uint32_t gap = bytes_per_row - ((i + 3) % bytes_per_row);
+        if (gap < 3) {
+            i += gap;
+            printf("\n");
+        }
+    }
+    int i = 0;
+    for (int32_t y = file->info_header.height; y >= 0; y--) {
+        for (int32_t x = file->info_header.width; x >= 0; y--) {
+        }
+    }
+
+    for
+        free(img);
+    return 0;
+}

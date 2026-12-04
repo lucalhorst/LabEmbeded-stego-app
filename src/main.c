@@ -35,6 +35,12 @@ void cmd_info(info_args *a) {
     printf("Compression:        %u\n", f->info_header.compression);
     printf("Colors Used:        %u\n", f->info_header.colors_used);
 
+    int     color_depth = f->info_header.color_depth;
+    int     width = f->info_header.width;
+    int32_t bytes_per_row = (((color_depth * width) / 32) + (color_depth % width != 0)) * 4;
+    printf("Stride:             %u\n", bytes_per_row);
+
+    print_ansi_image(f);
     close_bmp_file(f);
 }
 
