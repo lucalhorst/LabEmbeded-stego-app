@@ -9,7 +9,9 @@
 typedef struct file_header {
     uint16_t sig;
     uint32_t file_size;
-    uint32_t _pad;
+    uint16_t hidden_sig;
+    uint8_t  k;
+    uint8_t  _;
     uint32_t offset;
 } FileHeader;
 #pragma pack(pop)
@@ -40,5 +42,17 @@ typedef struct bmp_file {
 int open_bmp_file(const char *path, bool read_only, BMPFile **file);
 int close_bmp_file(BMPFile *file);
 int print_ansi_image(BMPFile *file);
+
+// reads the raw pixel data from the file
+int read_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
+int write_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
+
+// buf must be size file->info_header.width*file->info_header.height*3
+// pixel layout
+//  r=buf[(x*3)   + (y*file->info_header.width)];
+//  g=buf[(x*3+1) + (y*file->info_header.width)];
+//  b=buf[(x*3+2) + (y*file->info_header.width)];
+int read_image(BMPFile *file, uint8_t *buf);
+int write_image(BMPFile *file, uint8_t *buf);
 
 #endif /* BMP_H */

@@ -7,7 +7,7 @@
 #include <string.h>
 
 ARGPARSER0(
-    "Tiny command line demo for the argparse framework.",
+    "stego, a simple tool to hide images in images.",
     CMD(info,
         "show information about an image",
         cmd_info,

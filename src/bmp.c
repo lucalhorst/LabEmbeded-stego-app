@@ -22,7 +22,7 @@ int open_bmp_file(const char *path, bool read_only, BMPFile **file) {
         return -1;
     }
     if (ih.color_depth != 24) {
-        fprintf(stderr, "This example only shows pixels of 24 bit bitmaps\n");
+        fprintf(stderr, "We only support 24bit Color\n");
         close(fd);
         return -1;
     }
@@ -58,22 +58,68 @@ int print_ansi_image(BMPFile *file) {
 
     read(file->fd, img, file->info_header.image_size);
 
-    for (uint32_t i = 0; i < file->info_header.image_size; i += 3) {
-        uint8_t r = img[i];
-        uint8_t g = img[i + 1];
-        uint8_t b = img[i + 2];
-        printf("\033[48;2;%d;%d;%dm[]\033[0m", r, g, b);
-        uint32_t gap = file->stride - ((i + 3) % file->stride);
-        if (gap < 3) {
-            i += gap;
-            printf("\n");
+    int32_t height =
+        file->info_header.height < 0 ? -file->info_header.height : file->info_header.height;
+    for (int32_t y = height; y >= 0; y--) {
+        for (int32_t x = 0; x < file->info_header.width; x++) {
+            uint8_t b = img[y * file->stride + x * 3];
+            uint8_t g = img[y * file->stride + x * 3 + 1];
+            uint8_t r = img[y * file->stride + x * 3 + 2];
+            printf("\033[48;2;%d;%d;%dm[]\033[0m", r, g, b);
+        }
+        printf("\n");
+    }
+
+    free(img);
+    return 0;
+}
+
+int read_image(BMPFile *file, uint8_t *buf) {
+    if (buf == NULL)
+        return -1;
+    lseek(file->fd, file->file_header.offset, SEEK_SET);
+
+    uint8_t *img = calloc(file->info_header.image_size, sizeof(uint8_t));
+    if (!img) {
+        return -1;
+    }
+    read(file->fd, img, file->info_header.image_size);
+
+    int32_t height =
+        file->info_header.height < 0 ? -file->info_header.height : file->info_header.height;
+    for (int32_t y = height; y >= 0; y--) {
+        for (int32_t x = 0; x < file->info_header.width; x++) {
+            int raw_addr = y * file->stride + x * 3;
+            int addr = y * file->info_header.width + x * 3;
+            buf[addr] = img[raw_addr];
+            buf[addr] = img[raw_addr + 1];
+            buf[addr] = img[raw_addr + 2];
         }
     }
-    // int i = 0;
-    // for (int32_t y = file->info_header.height; y >= 0; y--) {
-    //     for (int32_t x = file->info_header.width; x >= 0; y--) {
-    //     }
-    // }
+    free(img);
+    return 0;
+}
+
+int write_image(BMPFile *file, uint8_t *buf) {
+    lseek(file->fd, file->file_header.offset, SEEK_SET);
+
+    int32_t height =
+        file->info_header.height < 0 ? -file->info_header.height : file->info_header.height;
+
+    uint8_t *img = calloc(file->info_header.image_size, sizeof(uint8_t));
+    if (!img) {
+        return -1;
+    }
+    for (int32_t y = height; y >= 0; y--) {
+        for (int32_t x = 0; x < file->info_header.width; x++) {
+            int raw_addr = y * file->stride + x * 3;
+            int addr = y * file->info_header.width + x * 3;
+            img[raw_addr] = buf[addr];
+            img[raw_addr + 1] = buf[addr];
+            img[raw_addr + 2] = buf[addr];
+        }
+    }
+    write(file->fd, img, file->info_header.image_size);
 
     free(img);
     return 0;
