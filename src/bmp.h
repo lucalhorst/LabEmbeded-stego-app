@@ -74,4 +74,10 @@ int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t h
 
 int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k);
 
+// reduces to k bits per channel (k=1: 4-bit, k=2: 8-bit, k=3,4: 24-bit BMP); returns 0 on success
+int reduce_bmp(BMPFile *src, const char *out_path, int k);
+
+// extracts the hidden image of a stego bmp into a 24-bit bmp at out_path; returns 0 on success
+int reveal_bmp(BMPFile *stego, const char *out_path);
+
 #endif /* BMP_H */

@@ -417,3 +417,142 @@ int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k) {
 
     return err ? -1 : 0;
 }
+
+// Writes rgb (top row first, 8 bit per channel) as k-bit reduced BMP.
+static int write_reduced(const InfoHeader *src_ih,
+                         const uint8_t    *rgb,
+                         const char       *out_path,
+                         int               k) {
+    int32_t  w = src_ih->width;
+    int32_t  h = src_ih->height < 0 ? -src_ih->height : src_ih->height;
+    bool     top_down = src_ih->height < 0;
+    uint16_t depth = k == 1 ? 4 : k == 2 ? 8 : 24;
+    uint32_t colors = k == 1 ? 8 : k == 2 ? 64 : 0;
+    uint32_t stride = bmp_stride(w, depth);
+    uint32_t offset = sizeof(FileHeader) + sizeof(InfoHeader) + colors * 4;
+    uint32_t levels = (1u << k) - 1;
+
+    FileHeader fh = {.sig = 0x4D42, .file_size = offset + stride * h, .offset = offset};
+    InfoHeader ih = *src_ih;
+    ih.header_size = sizeof(InfoHeader);
+    ih.planes = 1;
+    ih.color_depth = depth;
+    ih.compression = 0;
+    ih.image_size = stride * h;
+    ih.colors_used = colors;
+    ih.colors_important = colors;
+
+    size_t   total = offset - sizeof(FileHeader) - sizeof(InfoHeader) + stride * h;
+    uint8_t *out = calloc(total, 1);
+    if (!out) {
+        fprintf(stderr, "Error: Out of memory\n");
+        return -1;
+    }
+    uint8_t *palette = out;
+    uint8_t *pixels = out + colors * 4;
+
+    // palette entry index has k bits per channel, order r,g,b (BGRA in file)
+    for (uint32_t i = 0; i < colors; i++) {
+        uint32_t r = (i >> (2 * k)) & levels, g = (i >> k) & levels, b = i & levels;
+        palette[i * 4] = b * 255 / levels;
+        palette[i * 4 + 1] = g * 255 / levels;
+        palette[i * 4 + 2] = r * 255 / levels;
+    }
+
+    for (int32_t y = 0; y < h; y++) {
+        uint8_t *row = pixels + (size_t)(top_down ? y : h - 1 - y) * stride;
+        for (int32_t x = 0; x < w; x++) {
+            const uint8_t *p = rgb + ((size_t)y * w + x) * 3;
+            uint32_t       r = p[0] >> (8 - k), g = p[1] >> (8 - k), b = p[2] >> (8 - k);
+            if (k >= 3) {
+                row[x * 3] = b * 255 / levels;
+                row[x * 3 + 1] = g * 255 / levels;
+                row[x * 3 + 2] = r * 255 / levels;
+                continue;
+            }
+            uint8_t idx = (r << (2 * k)) | (g << k) | b;
+            if (k == 2) {
+                row[x] = idx;
+            } else {
+                row[x / 2] |= (x % 2) ? idx : idx << 4;
+            }
+        }
+    }
+
+    int fd = open(out_path, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0644);
+    if (fd == -1) {
+        perror("Error opening output file");
+        free(out);
+        return -1;
+    }
+    int err = write_full(fd, (const uint8_t *)&fh, sizeof(fh)) != 0 ||
+              write_full(fd, (const uint8_t *)&ih, sizeof(ih)) != 0 ||
+              write_full(fd, out, total) != 0;
+    free(out);
+    if (close(fd) != 0)
+        err = 1;
+    return err ? -1 : 0;
+}
+
+int reduce_bmp(BMPFile *src, const char *out_path, int k) {
+    if (!src || !out_path) {
+        fprintf(stderr, "Error: input and output must be set\n");
+        return -1;
+    }
+    if (k < 1 || k > 4) {
+        fprintf(stderr, "Error: Bad value for bits: %d. Must be 1..4\n", k);
+        return -1;
+    }
+    size_t   size = (size_t)src->info_header.width * abs_height(src) * 3;
+    uint8_t *buf = malloc(size);
+    if (!buf) {
+        fprintf(stderr, "Error: Out of memory\n");
+        return -1;
+    }
+    if (read_image(src, buf) != 0) {
+        fprintf(stderr, "Error: Could not read pixel data\n");
+        free(buf);
+        return -1;
+    }
+    int err = write_reduced(&src->info_header, buf, out_path, k);
+    free(buf);
+    return err;
+}
+
+int reveal_bmp(BMPFile *stego, const char *out_path) {
+    if (!out_path || !stego) {
+        fprintf(stderr, "Error: input and output must be set\n");
+        return -1;
+    }
+    const FileHeader fh = stego->file_header;
+    if (fh.hidden_sig[0] != 'S' || fh.hidden_sig[1] != 'G') {
+        fprintf(stderr, "Error: No hidden image found (missing 'SG' marker)\n");
+        return -1;
+    }
+    int k = fh.k;
+    if (k < 1 || k > 4) {
+        fprintf(stderr, "Error: Invalid marker, k=%d must be in 1..4\n", k);
+        return -1;
+    }
+
+    size_t   size = (size_t)stego->info_header.width * abs_height(stego) * 3;
+    uint8_t *buf = malloc(size);
+    if (!buf) {
+        fprintf(stderr, "Error: Out of memory\n");
+        return -1;
+    }
+    if (read_image(stego, buf) != 0) {
+        fprintf(stderr, "Error: Could not read pixel data\n");
+        free(buf);
+        return -1;
+    }
+
+    uint8_t mask = (1 << k) - 1;
+    for (size_t i = 0; i < size; i++) {
+        buf[i] = (buf[i] & mask) << (8 - k);
+    }
+
+    int err = write_reduced(&stego->info_header, buf, out_path, k);
+    free(buf);
+    return err;
+}
