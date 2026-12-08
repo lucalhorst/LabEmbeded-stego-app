@@ -4,6 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef O_BINARY
+#define O_BINARY 0
+#endif
+
 uint32_t bmp_stride(int32_t width, uint16_t color_depth) {
     return (((uint32_t)width * color_depth + 31) / 32) * 4;
 }
