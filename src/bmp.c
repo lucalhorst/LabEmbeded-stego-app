@@ -9,7 +9,7 @@ uint32_t bmp_stride(int32_t width, uint16_t color_depth) {
 }
 
 int open_bmp_file(const char *path, bool read_only, BMPFile **file) {
-    int fd = open(path, (read_only ? O_RDONLY : O_RDWR));
+    int fd = open(path, (read_only ? O_RDONLY : O_RDWR) | O_BINARY);
     if (fd == -1) {
         return -1;
     }
@@ -157,7 +157,7 @@ int read_image(BMPFile *file, uint8_t *buf) {
         int32_t file_row = top_down ? y : height - 1 - y;
         for (int32_t x = 0; x < file->info_header.width; x++) {
             size_t raw_addr = (size_t)file_row * file->stride + (size_t)x * 3;
-            size_t addr = (size_t)y * file->info_header.width + x * 3;
+            size_t addr = ((size_t)y * file->info_header.width + x) * 3;
             buf[addr] = img[raw_addr + 2];
             buf[addr + 1] = img[raw_addr + 1];
             buf[addr + 2] = img[raw_addr];
@@ -184,7 +184,7 @@ int write_image(BMPFile *file, uint8_t *buf) {
         int32_t file_row = top_down ? y : height - 1 - y;
         for (int32_t x = 0; x < file->info_header.width; x++) {
             size_t raw_addr = (size_t)file_row * file->stride + (size_t)x * 3;
-            size_t addr = (size_t)y * file->info_header.width + x * 3;
+            size_t addr = ((size_t)y * file->info_header.width + x) * 3;
             img[raw_addr + 2] = buf[addr];
             img[raw_addr + 1] = buf[addr + 1];
             img[raw_addr] = buf[addr + 2];
@@ -270,7 +270,7 @@ int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t h
     ih.colors_used = 0;
     ih.colors_important = 0;
 
-    int fd = open(out_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    int fd = open(out_path, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0644);
     if (fd == -1) {
         perror("Error opening output file");
         free(dst_buf);
