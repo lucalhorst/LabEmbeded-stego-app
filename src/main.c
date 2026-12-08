@@ -26,7 +26,17 @@ ARGPARSER0(
         (ARGS(cover, string, "cover image file"),
          ARGS(secret, string, "hidden image file"),
          ARGS(output, string, "output image file"),
-         FLAG(k, int, 1, "how many bits to use for hidden image"))));
+         FLAG(k, int, 1, "how many bits to use for hidden image"))),
+    CMD(reduce,
+        "reduce the color depth of an image",
+        cmd_reduce,
+        (ARGS(input, string, "input image file"),
+         ARGS(output, string, "output image file"),
+         FLAG(bits, int, 1, "bits per channel (1..4)"))),
+    CMD(reveal,
+        "reveal an image hidden with hide",
+        cmd_reveal,
+        (ARGS(stego, string, "stego image file"), ARGS(output, string, "output image file"))));
 
 void cmd_info(info_args *a) {
     BMPFile *f;
@@ -78,31 +88,55 @@ void cmd_resize(resize_args *a) {
 
 void cmd_hide(hide_args *a) {
     if (a->k > 4 || a->k < 1) {
-        fprintf(stderr, "Bad value for k: %d. Must be 0<k<=4", a->k);
+        fprintf(stderr, "Bad value for k: %d. Must be 0<k<=4\n", a->k);
         exit(EXIT_FAILURE);
     }
 
     BMPFile *cover;
     BMPFile *secret;
     int      err;
-    err = open_bmp_file(a->cover, false, &cover);
+    err = open_bmp_file(a->cover, true, &cover);
     if (err) {
         fprintf(stderr, "%s\n", strerror(errno));
-        goto end;
+        exit(EXIT_FAILURE);
     }
     err = open_bmp_file(a->secret, true, &secret);
     if (err) {
         fprintf(stderr, "%s\n", strerror(errno));
-        goto end_close_cover;
+        close_bmp_file(cover);
+        exit(EXIT_FAILURE);
     }
 
     err = hide_bmp(cover, secret, a->output, a->k);
-
-end_close_cover_and_secret:
     close_bmp_file(secret);
-end_close_cover:
     close_bmp_file(cover);
-end:
+
+    if (err) {
+        exit(EXIT_FAILURE);
+    }
+}
+
+void cmd_reveal(reveal_args *a) {
+    BMPFile *f;
+    if (open_bmp_file(a->stego, true, &f)) {
+        fprintf(stderr, "Error: Could not open %s\n", a->stego);
+        exit(EXIT_FAILURE);
+    }
+    int err = reveal_bmp(f, a->output);
+    close_bmp_file(f);
+    if (err) {
+        exit(EXIT_FAILURE);
+    }
+}
+
+void cmd_reduce(reduce_args *a) {
+    BMPFile *f;
+    if (open_bmp_file(a->input, true, &f)) {
+        fprintf(stderr, "Error: Could not open %s\n", a->input);
+        exit(EXIT_FAILURE);
+    }
+    int err = reduce_bmp(f, a->output, a->bits);
+    close_bmp_file(f);
     if (err) {
         exit(EXIT_FAILURE);
     }
