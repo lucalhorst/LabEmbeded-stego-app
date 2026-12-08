@@ -39,7 +39,7 @@ typedef struct bmp_file {
     uint32_t   stride;
 } BMPFile;
 
-uint32_t bmp_stride(int32_t width);
+uint32_t bmp_stride(int32_t width, uint16_t color_depth);
 int open_bmp_file(const char *path, bool read_only, BMPFile **file);
 int close_bmp_file(BMPFile *file);
 int print_ansi_image(BMPFile *file);

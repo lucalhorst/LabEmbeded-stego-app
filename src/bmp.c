@@ -4,8 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-uint32_t bmp_stride(int32_t width) {
-    return (((uint32_t)width * 3 + 3) / 4) * 4;
+uint32_t bmp_stride(int32_t width, uint16_t color_depth) {
+    return (((uint32_t)width * color_depth + 31) / 32) * 4;
 }
 
 int open_bmp_file(const char *path, bool read_only, BMPFile **file) {
@@ -37,7 +37,7 @@ int open_bmp_file(const char *path, bool read_only, BMPFile **file) {
         return EXIT_FAILURE;
     }
 
-    (*file)->stride = bmp_stride(ih.width);
+    (*file)->stride = bmp_stride(ih.width, ih.color_depth);
 
     memcpy(&(*file)->fd, &fd, sizeof((*file)->fd));
     memcpy(&(*file)->file_header, &fh, sizeof(FileHeader));
@@ -199,7 +199,7 @@ int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t h
         return -1;
     }
 
-    uint32_t stride = bmp_stride(width);
+    uint32_t stride = bmp_stride(width, src->info_header.color_depth);
     uint64_t image_size = (uint64_t)stride * (uint64_t)height;
     if (image_size > UINT32_MAX - sizeof(FileHeader) - sizeof(InfoHeader)) {
         fprintf(stderr, "Error: Target size %d x %d is too large for a bitmap\n", width, height);
