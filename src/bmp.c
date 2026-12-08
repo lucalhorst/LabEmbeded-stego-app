@@ -161,6 +161,7 @@ int write_image(BMPFile *file, uint8_t *buf) {
 
     int32_t height = file->info_header.height;
 
+    // Negative height
     for (int32_t y = 0; y >= height; y--) {
         for (int32_t x = 0; x < file->info_header.width; x++) {
             int raw_addr = (-y) * file->stride + x * 3;
@@ -170,6 +171,7 @@ int write_image(BMPFile *file, uint8_t *buf) {
             buf[addr] = img[raw_addr + 2];
         }
     }
+    // positive height
     for (int32_t y = height; y >= 0; y--) {
         for (int32_t x = 0; x < file->info_header.width; x++) {
             size_t raw_addr = (size_t)y * file->stride + (size_t)x * 3;
