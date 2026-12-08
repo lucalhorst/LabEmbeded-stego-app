@@ -87,7 +87,7 @@ static int32_t abs_height(const BMPFile *file) {
 static int read_full(int fd, uint8_t *buf, size_t size) {
     size_t done = 0;
     while (done < size) {
-        size_t n = read(fd, buf + done, size - done);
+        ssize_t n = read(fd, buf + done, size - done);
         if (n <= 0) {
             return -1;
         }
