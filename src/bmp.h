@@ -40,9 +40,9 @@ typedef struct bmp_file {
 } BMPFile;
 
 uint32_t bmp_stride(int32_t width, uint16_t color_depth);
-int open_bmp_file(const char *path, bool read_only, BMPFile **file);
-int close_bmp_file(BMPFile *file);
-int print_ansi_image(BMPFile *file);
+int      open_bmp_file(const char *path, bool read_only, BMPFile **file);
+int      close_bmp_file(BMPFile *file);
+int      print_ansi_image(BMPFile *file);
 
 // reads the raw pixel data from the file
 // int read_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
@@ -60,7 +60,6 @@ int read_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
 //  b=buf[(x*3+2) + (y*file->info_header.width)];
 int read_image(BMPFile *file, uint8_t *buf);
 int write_image(BMPFile *file, uint8_t *buf);
-
 
 // nearest-neighbour scaling of padding-free RGB buffers
 void resize_nearest(const uint8_t *src,

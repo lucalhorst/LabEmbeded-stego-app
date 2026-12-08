@@ -91,7 +91,7 @@ int print_ansi_image(BMPFile *file) {
 static int read_full(int fd, uint8_t *buf, size_t size) {
     size_t done = 0;
     while (done < size) {
-        ssize_t n = read(fd, buf + done, size - done);
+        size_t n = read(fd, buf + done, size - done);
         if (n <= 0) {
             return -1;
         }
@@ -152,7 +152,7 @@ int read_image(BMPFile *file, uint8_t *buf) {
         int32_t file_row = top_down ? y : height - 1 - y;
         for (int32_t x = 0; x < file->info_header.width; x++) {
             size_t raw_addr = (size_t)file_row * file->stride + (size_t)x * 3;
-            size_t addr = ((size_t)y * file->info_header.width + x) * 3;
+            size_t addr = (size_t)y * file->info_header.width + x * 3;
             buf[addr] = img[raw_addr + 2];
             buf[addr + 1] = img[raw_addr + 1];
             buf[addr + 2] = img[raw_addr];
@@ -179,7 +179,7 @@ int write_image(BMPFile *file, uint8_t *buf) {
         int32_t file_row = top_down ? y : height - 1 - y;
         for (int32_t x = 0; x < file->info_header.width; x++) {
             size_t raw_addr = (size_t)file_row * file->stride + (size_t)x * 3;
-            size_t addr = ((size_t)y * file->info_header.width + x) * 3;
+            size_t addr = (size_t)y * file->info_header.width + x * 3;
             img[raw_addr + 2] = buf[addr];
             img[raw_addr + 1] = buf[addr + 1];
             img[raw_addr] = buf[addr + 2];
@@ -217,7 +217,7 @@ int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t h
     uint64_t image_size = stride * height;
     uint64_t header_size = sizeof(FileHeader) + sizeof(InfoHeader);
 
-    if (image_size > UINT32_MAX - header_size || image_size > SIZE_MAX) {
+    if (image_size > (UINT32_MAX - header_size) || image_size > SIZE_MAX) {
         fprintf(stderr, "Error: Target bitmap is too large\n");
         return -1;
     }
