@@ -350,6 +350,7 @@ int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k) {
 
     if (cover->info_header.width != secret->info_header.width ||
         cover->info_header.height != secret->info_header.height) {
+
         uint64_t secret_size = (uint64_t)secret_w * secret_h * 3;
         uint8_t *secret_buf = malloc((size_t)secret_size);
         if (!secret_buf) {
@@ -387,7 +388,7 @@ int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k) {
     InfoHeader ih = cover->info_header;
 
     fh.hidden_sig[0] = 'S';
-    fh.hidden_sig[0] = 'G';
+    fh.hidden_sig[1] = 'G';
     fh.k = k;
 
     ih.header_size = sizeof(InfoHeader);
