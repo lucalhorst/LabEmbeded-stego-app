@@ -16,7 +16,12 @@ int open_bmp_file(const char *path, bool read_only, BMPFile **file) {
     FileHeader fh;
     InfoHeader ih;
 
-    if (read(fd, &fh, sizeof(fh)) != sizeof(fh) || read(fd, &ih, sizeof(ih)) != sizeof(ih)) {
+    int fh_r = read(fd, &fh, sizeof(fh));
+    int ih_r = read(fd, &ih, sizeof(ih));
+
+    printf("DEBUG: %d, %d; %d, %d\n", fh_r, ih_r, (int)sizeof(fh), (int)sizeof(ih));
+
+    if (fh_r != sizeof(fh) || ih_r != sizeof(ih)) {
         fprintf(stderr, "Error: File is too short for a bitmap header\n");
         close(fd);
         return -1;
