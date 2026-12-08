@@ -88,31 +88,29 @@ void cmd_resize(resize_args *a) {
 
 void cmd_hide(hide_args *a) {
     if (a->k > 4 || a->k < 1) {
-        fprintf(stderr, "Bad value for k: %d. Must be 0<k<=4", a->k);
+        fprintf(stderr, "Bad value for k: %d. Must be 0<k<=4\n", a->k);
         exit(EXIT_FAILURE);
     }
 
     BMPFile *cover;
     BMPFile *secret;
     int      err;
-    err = open_bmp_file(a->cover, false, &cover);
+    err = open_bmp_file(a->cover, true, &cover);
     if (err) {
         fprintf(stderr, "%s\n", strerror(errno));
-        goto end;
+        exit(EXIT_FAILURE);
     }
     err = open_bmp_file(a->secret, true, &secret);
     if (err) {
         fprintf(stderr, "%s\n", strerror(errno));
-        goto end_close_cover;
+        close_bmp_file(cover);
+        exit(EXIT_FAILURE);
     }
 
     err = hide_bmp(cover, secret, a->output, a->k);
-
-end_close_cover_and_secret:
     close_bmp_file(secret);
-end_close_cover:
     close_bmp_file(cover);
-end:
+
     if (err) {
         exit(EXIT_FAILURE);
     }
