@@ -39,12 +39,18 @@ typedef struct bmp_file {
     uint32_t   stride;
 } BMPFile;
 
+uint32_t bmp_stride(int32_t width, uint16_t color_depth);
 int open_bmp_file(const char *path, bool read_only, BMPFile **file);
 int close_bmp_file(BMPFile *file);
 int print_ansi_image(BMPFile *file);
 
 // reads the raw pixel data from the file
 // int read_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
+// int write_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
+
+// buf must be width*abs(height)*3 bytes: padding-free, top row first, RGB order
+//  r=buf[(y*width + x)*3]; g=buf[(y*width + x)*3+1]; b=buf[(y*width + x)*3+2];
+int read_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
 // int write_image_raw(BMPFile *file, uint8_t *buf, uint32_t size);
 
 // buf must be size file->info_header.width*file->info_header.height*3
@@ -54,5 +60,17 @@ int print_ansi_image(BMPFile *file);
 //  b=buf[(x*3+2) + (y*file->info_header.width)];
 int read_image(BMPFile *file, uint8_t *buf);
 int write_image(BMPFile *file, uint8_t *buf);
+
+
+// nearest-neighbour scaling of padding-free RGB buffers
+void resize_nearest(const uint8_t *src,
+                    int32_t        src_w,
+                    int32_t        src_h,
+                    uint8_t       *dst,
+                    int32_t        dst_w,
+                    int32_t        dst_h);
+
+// resizes src into a new file at out_path; returns 0 on success
+int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t height);
 
 #endif /* BMP_H */
