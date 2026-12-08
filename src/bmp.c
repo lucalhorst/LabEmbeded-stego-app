@@ -65,6 +65,7 @@ int print_ansi_image(BMPFile *file) {
 
     int32_t height =
         file->info_header.height < 0 ? -file->info_header.height : file->info_header.height;
+    // negative images invert picture
     for (int32_t y = height; y >= 0; y--) {
         for (int32_t x = 0; x < file->info_header.width; x++) {
             uint8_t b = img[y * file->stride + x * 3];
