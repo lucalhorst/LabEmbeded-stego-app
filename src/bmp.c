@@ -66,6 +66,23 @@ static int32_t abs_height(const BMPFile *file) {
     return file->info_header.height < 0 ? -file->info_header.height : file->info_header.height;
 }
 
+static void print_buf(uint8_t *buf, int width, int height) {
+
+    for (int32_t y = 0; y < height; y++) {
+        for (int32_t x = 0; x < width; x++) {
+            size_t addr = ((size_t)y * width + x) * 3;
+
+            uint8_t r = buf[addr];
+            uint8_t g = buf[addr + 1];
+            uint8_t b = buf[addr + 2];
+
+            // printf("\033[48;2;%d;%d;%dm[%d,%d,%d]\033[0m", r, g, b, r, g, b);
+            printf("\033[48;2;%d;%d;%dm[]\033[0m", r, g, b);
+        }
+        printf("\n");
+    }
+}
+
 int print_ansi_image(BMPFile *file) {
     int32_t width = file->info_header.width;
     int32_t height = abs_height(file);
@@ -79,19 +96,7 @@ int print_ansi_image(BMPFile *file) {
         free(img);
         return -1;
     }
-
-    for (int32_t y = 0; y < height; y++) {
-        for (int32_t x = 0; x < width; x++) {
-            size_t addr = ((size_t)y * width + x) * 3;
-
-            uint8_t r = img[addr];
-            uint8_t g = img[addr + 1];
-            uint8_t b = img[addr + 2];
-
-            printf("\033[48;2;%d;%d;%dm[]\033[0m", r, g, b);
-        }
-        printf("\n");
-    }
+    print_buf(img, width, height);
 
     free(img);
     return 0;
@@ -288,6 +293,124 @@ int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t h
               write_image(&out, dst_buf) != 0;
 
     free(dst_buf);
+
+    if (close(fd) != 0)
+        err = 1;
+
+    return err ? -1 : 0;
+}
+
+int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k) {
+    if (!out_path) {
+        fprintf(stderr, "Error: output path must be set\n");
+        return -1;
+    }
+    if (!cover || !secret) {
+        fprintf(stderr, "Error: both bmp files must be set\n");
+        return -1;
+    }
+    if (k < 1 && k >= 8) {
+        fprintf(stderr, "Error: k must be >=1 and <8\n");
+        return -1;
+    }
+
+    int32_t cover_w = cover->info_header.width;
+    int32_t cover_h = abs_height(cover);
+    bool    cover_top_down = cover->info_header.height < 0;
+
+    int32_t secret_w = secret->info_header.width;
+    int32_t secret_h = abs_height(secret);
+    // bool    secret_top_down = secret->info_header.height < 0;
+
+    uint64_t cover_size = (uint64_t)cover_w * cover_h * 3;
+
+    if (cover_size > SIZE_MAX || (uint64_t)cover->stride * cover_h > SIZE_MAX) {
+        fprintf(stderr, "Error: Source bitmap is too large\n");
+        return -1;
+    }
+
+    uint8_t *cover_buf = malloc((size_t)cover_size);
+    if (!cover_buf) {
+        fprintf(stderr, "Error: Out of memory\n");
+        return -1;
+    }
+
+    if (read_image(cover, cover_buf) != 0) {
+        fprintf(stderr, "Error: Could not read pixel data\n");
+        free(cover_buf);
+        return -1;
+    }
+
+    uint8_t *secret_target_buf = malloc((size_t)cover_size);
+    if (!secret_target_buf) {
+        fprintf(stderr, "Error: Out of memory\n");
+        free(secret_target_buf);
+        return -1;
+    }
+
+    if (cover->info_header.width != secret->info_header.width ||
+        cover->info_header.height != secret->info_header.height) {
+
+        uint64_t secret_size = (uint64_t)secret_w * secret_h * 3;
+        uint8_t *secret_buf = malloc((size_t)secret_size);
+        if (!secret_buf) {
+            fprintf(stderr, "Error: Out of memory\n");
+            free(secret_buf);
+            return -1;
+        }
+
+        if (read_image(secret, secret_buf) != 0) {
+            fprintf(stderr, "Error: Could not read pixel data\n");
+            free(secret_buf);
+            return -1;
+        }
+        resize_nearest(secret_buf, secret_w, secret_h, secret_target_buf, cover_w, cover_h);
+
+        free(secret_buf);
+    }
+
+    uint8_t mask = (0b1 << k) - 1;
+    for (int y = 0; y < cover_h; y++) {
+        for (int x = 0; x < cover_w; x++) {
+            int addr = (y * cover_w + x) * 3;
+            int r = (secret_target_buf[addr] >> (8 - k)) | (cover_buf[addr] & ~mask);
+            int b = (secret_target_buf[addr + 1] >> (8 - k)) | (cover_buf[addr + 1] & ~mask);
+            int g = (secret_target_buf[addr + 2] >> (8 - k)) | (cover_buf[addr + 2] & ~mask);
+
+            secret_target_buf[addr] = r;
+            secret_target_buf[addr + 1] = b;
+            secret_target_buf[addr + 2] = g;
+        }
+    }
+    free(cover_buf);
+
+    FileHeader fh = cover->file_header;
+    InfoHeader ih = cover->info_header;
+
+    fh.hidden_sig[0] = 'S';
+    fh.hidden_sig[1] = 'G';
+    fh.k = k;
+
+    ih.header_size = sizeof(InfoHeader);
+    ih.height = cover_top_down ? -cover_h : cover_h;
+
+    int fd = open(out_path, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0644);
+    if (fd == -1) {
+        perror("Error opening output file");
+        free(secret_target_buf);
+        return -1;
+    }
+
+    BMPFile out = {.fd = fd,
+                   .file_header = fh,
+                   .info_header = ih,
+                   .stride = (uint32_t)cover->stride};
+
+    int err = write_full(fd, (const uint8_t *)&fh, sizeof(fh)) != 0 ||
+              write_full(fd, (const uint8_t *)&ih, sizeof(ih)) != 0 ||
+              write_image(&out, secret_target_buf) != 0;
+
+    free(secret_target_buf);
 
     if (close(fd) != 0)
         err = 1;

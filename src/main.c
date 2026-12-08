@@ -19,7 +19,14 @@ ARGPARSER0(
         (ARGS(input, string, "input image file"),
          ARGS(output, string, "output image file"),
          ARGS(width, int, "new width in pixels"),
-         ARGS(height, int, "new height in pixels"))));
+         ARGS(height, int, "new height in pixels"))),
+    CMD(hide,
+        "hide an image",
+        cmd_hide,
+        (ARGS(cover, string, "cover image file"),
+         ARGS(secret, string, "hidden image file"),
+         ARGS(output, string, "output image file"),
+         FLAG(k, int, 1, "how many bits to use for hidden image"))));
 
 void cmd_info(info_args *a) {
     BMPFile *f;
@@ -64,6 +71,38 @@ void cmd_resize(resize_args *a) {
 
     int err = resize_bmp_file(f, a->output, a->width, a->height);
     close_bmp_file(f);
+    if (err) {
+        exit(EXIT_FAILURE);
+    }
+}
+
+void cmd_hide(hide_args *a) {
+    if (a->k > 4 || a->k < 1) {
+        fprintf(stderr, "Bad value for k: %d. Must be 0<k<=4", a->k);
+        exit(EXIT_FAILURE);
+    }
+
+    BMPFile *cover;
+    BMPFile *secret;
+    int      err;
+    err = open_bmp_file(a->cover, false, &cover);
+    if (err) {
+        fprintf(stderr, "%s\n", strerror(errno));
+        goto end;
+    }
+    err = open_bmp_file(a->secret, true, &secret);
+    if (err) {
+        fprintf(stderr, "%s\n", strerror(errno));
+        goto end_close_cover;
+    }
+
+    err = hide_bmp(cover, secret, a->output, a->k);
+
+end_close_cover_and_secret:
+    close_bmp_file(secret);
+end_close_cover:
+    close_bmp_file(cover);
+end:
     if (err) {
         exit(EXIT_FAILURE);
     }

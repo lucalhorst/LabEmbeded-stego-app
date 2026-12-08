@@ -9,9 +9,9 @@
 typedef struct file_header {
     uint16_t sig;
     uint32_t file_size;
-    uint16_t hidden_sig;
+    uint8_t  hidden_sig[2];
     uint8_t  k;
-    uint8_t  _;
+    uint8_t  _pad;
     uint32_t offset;
 } FileHeader;
 #pragma pack(pop)
@@ -71,5 +71,7 @@ void resize_nearest(const uint8_t *src,
 
 // resizes src into a new file at out_path; returns 0 on success
 int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t height);
+
+int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k);
 
 #endif /* BMP_H */
