@@ -129,17 +129,17 @@ int read_image(BMPFile *file, uint8_t *buf) {
 
     for (int32_t y = 0; y >= height; y--) {
         for (int32_t x = 0; x < file->info_header.width; x++) {
-            int raw_addr = (-y) * file->stride + x * 3;
-            int addr = (-y) * file->info_header.width + x * 3;
-            buf[addr] = img[raw_addr];
-            buf[addr] = img[raw_addr + 1];
+            size_t raw_addr = (size_t)(-y) * file->stride + (size_t)x * 3;
+            size_t addr = (size_t)(-y) * file->info_header.width + (size_t)x * 3;
             buf[addr] = img[raw_addr + 2];
+            buf[addr + 1] = img[raw_addr + 1];
+            buf[addr + 2] = img[raw_addr];
         }
     }
     for (int32_t y = height; y >= 0; y--) {
         for (int32_t x = 0; x < file->info_header.width; x++) {
             size_t raw_addr = (size_t)y * file->stride + (size_t)x * 3;
-            size_t addr = ((size_t)y * file->info_header.width + x) * 3;
+            size_t addr = (size_t)y * file->info_header.width + (size_t)x * 3;
             buf[addr] = img[raw_addr + 2];
             buf[addr + 1] = img[raw_addr + 1];
             buf[addr + 2] = img[raw_addr];
@@ -165,18 +165,18 @@ int write_image(BMPFile *file, uint8_t *buf) {
     // Negative height
     for (int32_t y = 0; y >= height; y--) {
         for (int32_t x = 0; x < file->info_header.width; x++) {
-            int raw_addr = (-y) * file->stride + x * 3;
-            int addr = (-y) * file->info_header.width + x * 3;
-            buf[addr] = img[raw_addr];
-            buf[addr] = img[raw_addr + 1];
-            buf[addr] = img[raw_addr + 2];
+            size_t raw_addr = (size_t)(-y) * file->stride + (size_t)x * 3;
+            size_t addr = (size_t)(-y) * file->info_header.width + (size_t)x * 3;
+            img[raw_addr + 2] = buf[addr];
+            img[raw_addr + 1] = buf[addr + 1];
+            img[raw_addr] = buf[addr + 2];
         }
     }
     // positive height
     for (int32_t y = height; y >= 0; y--) {
         for (int32_t x = 0; x < file->info_header.width; x++) {
             size_t raw_addr = (size_t)y * file->stride + (size_t)x * 3;
-            size_t addr = ((size_t)y * file->info_header.width + x) * 3;
+            size_t addr = (size_t)y * file->info_header.width + (size_t)x * 3;
             img[raw_addr + 2] = buf[addr];
             img[raw_addr + 1] = buf[addr + 1];
             img[raw_addr] = buf[addr + 2];
