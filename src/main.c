@@ -77,6 +77,11 @@ void cmd_resize(resize_args *a) {
 }
 
 void cmd_hide(hide_args *a) {
+    if (a->k > 4 || a->k < 1) {
+        fprintf(stderr, "Bad value for k: %d. Must be 0<k<=4", a->k);
+        exit(EXIT_FAILURE);
+    }
+
     BMPFile *cover;
     BMPFile *secret;
     int      err;
