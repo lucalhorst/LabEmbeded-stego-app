@@ -87,7 +87,7 @@ static int32_t abs_height(const BMPFile *file) {
 static int read_full(int fd, uint8_t *buf, size_t size) {
     size_t done = 0;
     while (done < size) {
-        ssize_t n = read(fd, buf + done, size - done);
+        size_t n = read(fd, buf + done, size - done);
         if (n <= 0) {
             return -1;
         }
@@ -113,7 +113,9 @@ int read_image(BMPFile *file, uint8_t *buf) {
     if (buf == NULL || file->info_header.width <= 0 || file->info_header.height == 0)
         return -1;
 
-    size_t   raw_size = (size_t)file->stride * abs_height(file);
+    int32_t  height = abs_height(file);
+    bool     top_down = file->info_header.height < 0;
+    size_t   raw_size = (size_t)file->stride * height;
     uint8_t *img = malloc(raw_size);
     if (!img) {
         return -1;
@@ -125,21 +127,11 @@ int read_image(BMPFile *file, uint8_t *buf) {
         return -1;
     }
 
-    int32_t height = file->info_header.height;
-
-    for (int32_t y = 0; y >= height; y--) {
+    for (int32_t y = 0; y < height; y++) {
+        int32_t file_row = top_down ? y : height - 1 - y;
         for (int32_t x = 0; x < file->info_header.width; x++) {
-            size_t raw_addr = (size_t)(-y) * file->stride + (size_t)x * 3;
-            size_t addr = (size_t)(-y) * file->info_header.width + (size_t)x * 3;
-            buf[addr] = img[raw_addr + 2];
-            buf[addr + 1] = img[raw_addr + 1];
-            buf[addr + 2] = img[raw_addr];
-        }
-    }
-    for (int32_t y = height; y >= 0; y--) {
-        for (int32_t x = 0; x < file->info_header.width; x++) {
-            size_t raw_addr = (size_t)y * file->stride + (size_t)x * 3;
-            size_t addr = (size_t)y * file->info_header.width + (size_t)x * 3;
+            size_t raw_addr = (size_t)file_row * file->stride + (size_t)x * 3;
+            size_t addr = ((size_t)y * file->info_header.width + x) * 3;
             buf[addr] = img[raw_addr + 2];
             buf[addr + 1] = img[raw_addr + 1];
             buf[addr + 2] = img[raw_addr];
@@ -154,29 +146,19 @@ int write_image(BMPFile *file, uint8_t *buf) {
     if (buf == NULL || file->info_header.width <= 0 || file->info_header.height == 0)
         return -1;
 
-    size_t   raw_size = (size_t)file->stride * abs_height(file);
+    int32_t  height = abs_height(file);
+    bool     top_down = file->info_header.height < 0;
+    size_t   raw_size = (size_t)file->stride * height;
     uint8_t *img = calloc(raw_size, sizeof(uint8_t));
     if (!img) {
         return -1;
     }
 
-    int32_t height = file->info_header.height;
-
-    // Negative height
-    for (int32_t y = 0; y >= height; y--) {
+    for (int32_t y = 0; y < height; y++) {
+        int32_t file_row = top_down ? y : height - 1 - y;
         for (int32_t x = 0; x < file->info_header.width; x++) {
-            size_t raw_addr = (size_t)(-y) * file->stride + (size_t)x * 3;
-            size_t addr = (size_t)(-y) * file->info_header.width + (size_t)x * 3;
-            img[raw_addr + 2] = buf[addr];
-            img[raw_addr + 1] = buf[addr + 1];
-            img[raw_addr] = buf[addr + 2];
-        }
-    }
-    // positive height
-    for (int32_t y = height; y >= 0; y--) {
-        for (int32_t x = 0; x < file->info_header.width; x++) {
-            size_t raw_addr = (size_t)y * file->stride + (size_t)x * 3;
-            size_t addr = (size_t)y * file->info_header.width + (size_t)x * 3;
+            size_t raw_addr = (size_t)file_row * file->stride + (size_t)x * 3;
+            size_t addr = ((size_t)y * file->info_header.width + x) * 3;
             img[raw_addr + 2] = buf[addr];
             img[raw_addr + 1] = buf[addr + 1];
             img[raw_addr] = buf[addr + 2];
