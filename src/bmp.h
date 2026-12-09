@@ -71,12 +71,13 @@ void resize_nearest(const uint8_t *src,
 
 // resizes src into a new file at out_path; returns 0 on success
 int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t height);
+int bit_reverse_bmp_file(BMPFile *src, const char *out_path);
 
 // hides secret in cover using k bits per channel (k=1..4); returns 0 on success
-int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k);
+int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k, int threashold);
 
 // reduces to k bits per channel (k=1: 4-bit, k=2: 8-bit, k=3,4: 24-bit BMP); returns 0 on success
-int reduce_bmp(BMPFile *src, const char *out_path, int k);
+int reduce_bmp(BMPFile *src, const char *out_path, int k, int threashold);
 
 // extracts the hidden image of a stego bmp into a k-bit reduced bmp at out_path
 // (k=1: 4-bit, k=2: 8-bit, k=3,4: 24-bit); returns 0 on success

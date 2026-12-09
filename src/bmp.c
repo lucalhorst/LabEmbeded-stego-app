@@ -8,9 +8,62 @@
 #define O_BINARY 0
 #endif
 
+uint8_t reverse_bits(uint8_t b) {
+    b = (b >> 4) | (b << 4);
+    b = ((b & 0b11001100) >> 2) | ((b & 0b00110011) << 2);
+    return ((b & 0b10101010) >> 1) | ((b & 0b01010101) << 1);
+}
+
 uint32_t bmp_stride(int32_t width, uint16_t color_depth) {
     return (((uint32_t)width * color_depth + 31) / 32) * 4;
 }
+
+// static int write_file_header(BMPFile *f) { return 0; }
+//
+// static int create_24bit_bmp_file(const char *path,
+//                                  int32_t     width,
+//                                  int32_t     height,
+//                                  uint16_t    planes,
+//                                  int32_t     x_ppm,
+//                                  int32_t     y_ppm,
+//                                  BMPFile   **file) {
+//
+//     uint32_t file_size, image_size, offset, stride;
+//     stride = bmp_stride(width, 24);
+//     image_size = stride * height;
+//     offset = sizeof(FileHeader) + sizeof(InfoHeader);
+//     file_size = offset + image_size;
+//
+//     FileHeader fh = {.sig = 0x4D42, .file_size = file_size, .offset = offset};
+//     InfoHeader ih;
+//     ih.header_size = sizeof(InfoHeader);
+//     ih.planes = 1;
+//     ih.color_depth = 24;
+//     ih.compression = 0;
+//     ih.image_size = image_size;
+//     ih.colors_used = 0;
+//     ih.colors_important = 0;
+//
+//     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0644);
+//     if (fd == -1) {
+//         perror("Error creating file");
+//         return -1;
+//     }
+//
+//     (*file) = calloc(1, sizeof(BMPFile));
+//     if (!*file) {
+//         close(fd);
+//         return -1;
+//     }
+//
+//     (*file)->stride = stride;
+//
+//     memcpy(&(*file)->fd, &fd, sizeof((*file)->fd));
+//     memcpy(&(*file)->file_header, &fh, sizeof(FileHeader));
+//     memcpy(&(*file)->info_header, &ih, sizeof(InfoHeader));
+//
+//     return 0;
+// }
 
 int open_bmp_file(const char *path, bool read_only, BMPFile **file) {
     int fd = open(path, (read_only ? O_RDONLY : O_RDWR) | O_BINARY);
@@ -326,7 +379,7 @@ int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t h
     return err ? -1 : 0;
 }
 
-int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k) {
+int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k, int threashold) {
     if (!out_path) {
         fprintf(stderr, "Error: output path must be set\n");
         return -1;
@@ -390,9 +443,19 @@ int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k) {
     for (int32_t y = 0; y < cover_h; y++) {
         for (int32_t x = 0; x < cover_w; x++) {
             size_t  addr = ((size_t)y * (size_t)cover_w + (size_t)x) * 3;
-            uint8_t r = (secret_target_buf[addr] >> (8 - k)) | (cover_buf[addr] & keep);
-            uint8_t g = (secret_target_buf[addr + 1] >> (8 - k)) | (cover_buf[addr + 1] & keep);
-            uint8_t b = (secret_target_buf[addr + 2] >> (8 - k)) | (cover_buf[addr + 2] & keep);
+            uint8_t hr, hg, hb;
+            if (k == 1) {
+                hr = secret_target_buf[addr] >= threashold ? 1 : 0;
+                hg = secret_target_buf[addr + 1] >= threashold ? 1 : 0;
+                hb = secret_target_buf[addr + 2] >= threashold ? 1 : 0;
+            } else {
+                hr = secret_target_buf[addr] >> (8 - k);
+                hg = secret_target_buf[addr + 1] >> (8 - k);
+                hb = secret_target_buf[addr + 2] >> (8 - k);
+            }
+            uint8_t r = (hr) | (cover_buf[addr] & keep);
+            uint8_t g = (hg) | (cover_buf[addr + 1] & keep);
+            uint8_t b = (hb) | (cover_buf[addr + 2] & keep);
 
             secret_target_buf[addr] = r;
             secret_target_buf[addr + 1] = g;
@@ -436,10 +499,8 @@ int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k) {
 }
 
 // Writes rgb (top row first, 8 bit per channel) as k-bit reduced BMP.
-static int write_reduced(const InfoHeader *src_ih,
-                         const uint8_t    *rgb,
-                         const char       *out_path,
-                         int               k) {
+static int
+write_reduced(const InfoHeader *src_ih, const uint8_t *rgb, const char *out_path, int k) {
     if (!src_ih || !rgb || !out_path) {
         fprintf(stderr, "Error: input and output must be set\n");
         return -1;
@@ -534,7 +595,7 @@ static int write_reduced(const InfoHeader *src_ih,
     return err ? -1 : 0;
 }
 
-int reduce_bmp(BMPFile *src, const char *out_path, int k) {
+int reduce_bmp(BMPFile *src, const char *out_path, int k, int threashold) {
     if (!src || !out_path) {
         fprintf(stderr, "Error: input and output must be set\n");
         return -1;
@@ -601,4 +662,78 @@ int reveal_bmp(BMPFile *stego, const char *out_path) {
     int err = write_reduced(&stego->info_header, buf, out_path, k);
     free(buf);
     return err;
+}
+
+int bit_reverse_bmp_file(BMPFile *src, const char *out_path) {
+    if (src->info_header.compression != 0 || src->info_header.color_depth != 24) {
+        fprintf(stderr, "Error: Only uncompressed 24-bit bitmaps are supported\n");
+        return -1;
+    }
+
+    if (src->info_header.width <= 0 || src->info_header.height == 0 ||
+        src->info_header.height == INT32_MIN) {
+        fprintf(stderr, "Error: Invalid source dimensions\n");
+        return -1;
+    }
+
+    int32_t src_w = src->info_header.width;
+    int32_t src_h = abs_height(src);
+
+    uint64_t image_size = src->info_header.image_size;
+    uint64_t header_size = sizeof(FileHeader) + sizeof(InfoHeader);
+
+    if (image_size > (UINT32_MAX - header_size) || image_size > SIZE_MAX) {
+        fprintf(stderr, "Error: Target bitmap is too large\n");
+        return -1;
+    }
+
+    uint64_t src_size = (uint64_t)src_w * src_h * 3;
+
+    if (src_size > SIZE_MAX || (uint64_t)src->stride * src_h > SIZE_MAX) {
+        fprintf(stderr, "Error: Source bitmap is too large\n");
+        return -1;
+    }
+
+    uint8_t *src_buf = malloc((size_t)src_size);
+    if (!src_buf) {
+        fprintf(stderr, "Error: Out of memory\n");
+        return -1;
+    }
+
+    if (read_image(src, src_buf) != 0) {
+        fprintf(stderr, "Error: Could not read pixel data\n");
+        free(src_buf);
+        return -1;
+    }
+
+    for (int32_t y = 0; y < src_h; y++) {
+        for (int32_t x = 0; x < src_w; x++) {
+            size_t addr = ((size_t)y * (size_t)src_w + (size_t)x) * 3;
+            src_buf[addr] = reverse_bits(src_buf[addr]);
+            src_buf[addr + 1] = reverse_bits(src_buf[addr + 1]);
+            src_buf[addr + 2] = reverse_bits(src_buf[addr + 2]);
+        }
+    }
+
+    FileHeader fh = src->file_header;
+    InfoHeader ih = src->info_header;
+
+    int fd = open(out_path, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0644);
+    if (fd == -1) {
+        perror("Error opening output file");
+        return -1;
+    }
+
+    BMPFile out = {.fd = fd, .file_header = fh, .info_header = ih, .stride = src->stride};
+
+    int err = write_full(fd, (const uint8_t *)&fh, sizeof(fh)) != 0 ||
+              write_full(fd, (const uint8_t *)&ih, sizeof(ih)) != 0 ||
+              write_image(&out, src_buf) != 0;
+
+    free(src_buf);
+
+    if (close(fd) != 0)
+        err = 1;
+
+    return err ? -1 : 0;
 }
