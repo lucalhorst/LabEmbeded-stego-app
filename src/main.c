@@ -27,14 +27,14 @@ ARGPARSER0(
          ARGS(secret, string, "hidden image file"),
          ARGS(output, string, "output image file"),
          FLAG(k, int, 1, "how many bits to use for hidden image"),
-         FLAG(threashold, int, 128, "threashold for when a pixel is on when k=1"))),
+         FLAG(threshold, int, 128, "threshold for when a pixel is on when k=1"))),
     CMD(reduce,
         "reduce the color depth of an image",
         cmd_reduce,
         (ARGS(input, string, "input image file"),
          ARGS(output, string, "output image file"),
          FLAG(bits, int, 1, "bits per channel (1..4)"),
-         FLAG(threashold, int, 128, "threashold for when a pixel is on when k=1"))),
+         FLAG(threshold, int, 128, "threshold for when a pixel is on when k=1"))),
     CMD(reverse,
         "reveal an image hidden with hide",
         cmd_reverse,
@@ -113,7 +113,7 @@ void cmd_hide(hide_args *a) {
         exit(EXIT_FAILURE);
     }
 
-    err = hide_bmp(cover, secret, a->output, a->k, a->threashold);
+    err = hide_bmp(cover, secret, a->output, a->k, a->threshold);
     close_bmp_file(secret);
     close_bmp_file(cover);
 
@@ -141,7 +141,7 @@ void cmd_reduce(reduce_args *a) {
         fprintf(stderr, "Error: Could not open %s\n", a->input);
         exit(EXIT_FAILURE);
     }
-    int err = reduce_bmp(f, a->output, a->bits, a->threashold);
+    int err = reduce_bmp(f, a->output, a->bits, a->threshold);
     close_bmp_file(f);
     if (err) {
         exit(EXIT_FAILURE);

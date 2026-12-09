@@ -379,7 +379,7 @@ int resize_bmp_file(BMPFile *src, const char *out_path, int32_t width, int32_t h
     return err ? -1 : 0;
 }
 
-int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k, int threashold) {
+int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k, uint8_t threshold) {
     if (!out_path) {
         fprintf(stderr, "Error: output path must be set\n");
         return -1;
@@ -445,9 +445,9 @@ int hide_bmp(BMPFile *cover, BMPFile *secret, const char *out_path, int k, int t
             size_t  addr = ((size_t)y * (size_t)cover_w + (size_t)x) * 3;
             uint8_t hr, hg, hb;
             if (k == 1) {
-                hr = secret_target_buf[addr] >= threashold ? 1 : 0;
-                hg = secret_target_buf[addr + 1] >= threashold ? 1 : 0;
-                hb = secret_target_buf[addr + 2] >= threashold ? 1 : 0;
+                hr = secret_target_buf[addr] >= threshold ? 1 : 0;
+                hg = secret_target_buf[addr + 1] >= threshold ? 1 : 0;
+                hb = secret_target_buf[addr + 2] >= threshold ? 1 : 0;
             } else {
                 hr = secret_target_buf[addr] >> (8 - k);
                 hg = secret_target_buf[addr + 1] >> (8 - k);
@@ -564,7 +564,9 @@ write_reduced(const InfoHeader *src_ih, const uint8_t *rgb, const char *out_path
         uint8_t *row = pixels + (size_t)(top_down ? y : h - 1 - y) * stride;
         for (int32_t x = 0; x < w; x++) {
             const uint8_t *p = rgb + ((size_t)y * w + x) * 3;
-            uint32_t       r = p[0] >> (8 - k), g = p[1] >> (8 - k), b = p[2] >> (8 - k);
+            uint32_t       r = p[0] >> (8 - k);
+            uint32_t       g = p[1] >> (8 - k);
+            uint32_t       b = p[2] >> (8 - k);
             if (k >= 3) {
                 row[x * 3] = b * 255 / levels;
                 row[x * 3 + 1] = g * 255 / levels;
@@ -595,7 +597,7 @@ write_reduced(const InfoHeader *src_ih, const uint8_t *rgb, const char *out_path
     return err ? -1 : 0;
 }
 
-int reduce_bmp(BMPFile *src, const char *out_path, int k, int threashold) {
+int reduce_bmp(BMPFile *src, const char *out_path, int k, uint8_t threshold) {
     if (!src || !out_path) {
         fprintf(stderr, "Error: input and output must be set\n");
         return -1;
@@ -618,6 +620,13 @@ int reduce_bmp(BMPFile *src, const char *out_path, int k, int threashold) {
         free(buf);
         return -1;
     }
+
+    if (k == 1) {
+        for (size_t i = 0; i < size; i++) {
+            buf[i] = buf[i] >= threshold ? 0xff : 0;
+        }
+    }
+
     int err = write_reduced(&src->info_header, buf, out_path, k);
     free(buf);
     return err;
