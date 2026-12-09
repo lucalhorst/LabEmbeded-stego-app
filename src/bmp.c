@@ -148,6 +148,7 @@ static void print_buf(const uint8_t *buf, int32_t width, int32_t height) {
 
             // printf("\033[48;2;%d;%d;%dm[%d,%d,%d]\033[0m", r, g, b, r, g, b);
             printf("\033[48;2;%d;%d;%dm[]\033[0m", r, g, b);
+            // printf("\033[48;2;%d;%d;%dm#\033[0m", r, g, b);
         }
         printf("\n");
     }
